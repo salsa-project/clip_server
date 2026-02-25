@@ -1,4 +1,11 @@
 {
+  "name": "termux-desktop-clip",
+  "version": "1.0.0",
+  "description": "Clipboard and Image Sync Server",
+  "main": "clip-server.js",
+  "scripts": {
+    "start": "node clip-server.js"
+  },
   "dependencies": {
     "clipboardy": "^5.3.0"
   }
