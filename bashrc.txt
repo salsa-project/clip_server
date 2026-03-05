@@ -1,0 +1,30 @@
+bashrc.txt
+
+# 1. THE ONLY LINE YOU EVER NEED TO CHANGE
+export MY_PC_IP="10.108.38.205" 
+
+# ----------------------------------------------------
+# INTERNAL LOGIC (Don't change these)
+export MY_PC="http://$MY_PC_IP:3000"
+
+# Aliases (Use single quotes so they stay linked to the variable)
+alias pc='curl -s -d @- "$MY_PC"'
+alias clip='termux-clipboard-get | curl -s -d @- "$MY_PC"'
+
+# Function
+sendpic() {
+    local dir="/storage/emulated/0/DCIM/Screenshots"
+    local files=("$dir"/*.jpg)
+    local latest="${files[-1]}"
+
+    if [[ ! -f "$latest" ]]; then
+        echo "❌ No screenshots found."
+        return 1
+    fi
+
+    echo "📸 Sending to $MY_PC_IP..."
+    curl -X POST -H "Content-Type: application/octet-stream" \
+         --data-binary @"$latest" \
+         "$MY_PC/upload"
+    echo -e "\n✅ Sent!"
+}
