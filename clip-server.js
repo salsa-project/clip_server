@@ -11,7 +11,7 @@ if (fs.existsSync(settingsPath)) {
     config = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
 }
 
-// --- SMART IP DETECTOR ---
+// --- SMART IP DETECTOR (Ignores WSL/Virtual Adapters) ---
 function getLocalIP() {
     const interfaces = os.networkInterfaces();
     let addresses = [];
@@ -75,8 +75,7 @@ server.listen(config.port, '0.0.0.0', () => {
     console.log('\n⚙️ ACTIVE SETTINGS:');
     console.table([
         { Feature: 'Auto-Open Images', Status: config.autoOpenImage ? '✅' : '❌' },
-        { Feature: 'Clipboard History', Status: config.saveClipboardHistory ? '✅' : '❌' },
-        { Feature: 'Passive Sync Mode', Status: 'LISTENING' }
+        { Feature: 'Clipboard History', Status: config.saveClipboardHistory ? '✅' : '❌' }
     ]);
 
     console.log('\n📱 GETTING STARTED:');

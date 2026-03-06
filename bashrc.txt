@@ -1,30 +1,73 @@
-bashrc.txt
-
-# 1. THE ONLY LINE YOU EVER NEED TO CHANGE
-export MY_PC_IP="10.108.38.205" 
-
-# ----------------------------------------------------
-# INTERNAL LOGIC (Don't change these)
+# --- CORE CONFIGURATION ---
+IP_FILE="$HOME/.pc_ip"
+if [ -f "$IP_FILE" ]; then
+    export MY_PC_IP=$(cat "$IP_FILE")
+else
+    export MY_PC_IP="192.168.1.100" # Fallback Default
+fi
 export MY_PC="http://$MY_PC_IP:3000"
 
-# Aliases (Use single quotes so they stay linked to the variable)
-alias pc='curl -s -d @- "$MY_PC"'
-alias clip='termux-clipboard-get | curl -s -d @- "$MY_PC"'
-
-# Function
-sendpic() {
-    local dir="/storage/emulated/0/DCIM/Screenshots"
-    local files=("$dir"/*.jpg)
-    local latest="${files[-1]}"
-
-    if [[ ! -f "$latest" ]]; then
-        echo "❌ No screenshots found."
-        return 1
-    fi
-
-    echo "📸 Sending to $MY_PC_IP..."
-    curl -X POST -H "Content-Type: application/octet-stream" \
-         --data-binary @"$latest" \
-         "$MY_PC/upload"
-    echo -e "\n✅ Sent!"
+# --- SETTER COMMAND ---
+setpc() {
+    read -p "Enter PC IP ($MY_PC_IP): " new_ip
+    echo "$new_ip" > "$IP_FILE"
+    export MY_PC_IP="$new_ip"
+    export MY_PC="http://$new_ip:3000"
+    echo "✅ IP Updated to $new_ip"
 }
+
+# --- SMART PASSIVE AUTO-SYNC ---
+autosync() {
+    echo "🚀 Smart-Sync ACTIVE (Toasts only on new data)..."
+    local last_sent_clip=""
+    local last_pc_clip=""
+    local last_pic=""
+    local pic_dir="/storage/emulated/0/DCIM/Screenshots"
+    local pc_buffer="$HOME/.pc_buffer"
+
+    while true; do
+        # 1. Get current Phone Clipboard state
+        local current_phone_clip=$(termux-clipboard-get)
+
+        # 2. PHONE -> PC (Silent)
+        if [[ "$current_phone_clip" != "$last_sent_clip" && -n "$current_phone_clip" ]]; then
+            echo "📤 Sending Phone Clipboard..."
+            echo -n "$current_phone_clip" | curl -s -d @- "$MY_PC"
+            last_sent_clip="$current_phone_clip"
+        fi
+
+        # 3. PC -> PHONE (Smart-Toast Logic)
+        local pc_clip=$(curl -s --max-time 2 "$MY_PC/clipboard")
+        
+        # Only proceed if PC has text AND it's different from what we last saw from PC
+        if [[ -n "$pc_clip" && "$pc_clip" != "$last_pc_clip" ]]; then
+            # Save to buffer (Silent file write)
+            echo "$pc_clip" > "$pc_buffer"
+            last_pc_clip="$pc_clip"
+            
+            # THE FIX: Only trigger the system clipboard if the phone 
+            # doesn't already have this exact text.
+            if [[ "$pc_clip" != "$current_phone_clip" ]]; then
+                echo -n "$pc_clip" | termux-clipboard-set
+                echo "✨ New PC Content Synced!"
+                # This WILL show ONE toast because it's new data.
+            fi
+        fi
+
+        # 4. Auto-Send Screenshots
+        local current_pic=$(ls -t "$pic_dir"/*.jpg 2>/dev/null | head -n 1)
+        if [[ "$current_pic" != "$last_pic" && -n "$current_pic" ]]; then
+            echo "📸 Sending Screenshot: ${current_pic##*/}"
+            curl -s -X POST -H "Content-Type: application/octet-stream" --data-binary @"$current_pic" "$MY_PC/upload"
+            last_pic="$current_pic"
+        fi
+
+        sleep 3
+    done
+}
+
+# --- MANUAL ALIASES ---
+alias p='cat $HOME/.pc_buffer'
+alias pc='curl -s -d @- "$MY_PC"'
+alias clip='termux-clipboard-get | curl -s -d @- "$MY_PC" && echo "✅ Sent!"'
+alias getclip='curl -s "$MY_PC/clipboard" | termux-clipboard-set && echo "✅ Grabbed!"'
